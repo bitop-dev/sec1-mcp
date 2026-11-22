@@ -1,0 +1,41 @@
+# Every push: format, vet, test and build. (GitHub Actions in .github/ did the same on GitHub.)
+# A version tag (v1.2.3): build the container image and push it to this
+# project's registry as :v1.2.3 and :latest.
+stages: [verify, build]
+
+verify:
+  stage: verify
+  image: golang:1.26
+  variables:
+    GOFLAGS: -mod=readonly
+    GOPATH: $CI_PROJECT_DIR/.go
+  cache:
+    key:
+      files: [go.sum]
+    paths: [.go/pkg/mod/]
+  script:
+    - test -z "$(gofmt -l . | grep -v '^\.go/')" || (gofmt -l . | grep -v '^\.go/'; echo "run gofmt on the files above"; exit 1)
+    - go vet ./...
+    - go test ./...
+    - go build -o /dev/null .
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: always
+
+build-image:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - mkdir -p /kaniko/.docker
+    - printf '{"auths":{"%s":{"username":"%s","password":"%s"}}}' "$CI_REGISTRY" "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" > /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "$CI_PROJECT_DIR"
+      --dockerfile "$CI_PROJECT_DIR/Dockerfile"
+      --build-arg "VERSION=$CI_COMMIT_TAG"
+      --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_TAG"
+      --destination "$CI_REGISTRY_IMAGE:latest"
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
