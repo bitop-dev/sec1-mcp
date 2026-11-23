@@ -6,6 +6,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-22
+
+### Added
+
+- A GitLab CI pipeline that tests every push and builds the container image
+  on version tags, pushing it to the project's GitLab registry.
+
 ### Changed
 
 - `deploy/kubernetes.yaml` now runs without authentication by default, for
