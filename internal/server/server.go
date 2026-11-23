@@ -67,6 +67,8 @@ Read the "status" field of every answer. "unknown" means the server could not de
 
 The image and component tools report each product's own advisories, not what is bundled inside an image. For that, pass an SBOM or its package URLs to check_sbom, which checks language packages and reports operating system packages as not checked.
 
+For the packages installed on a server (Ubuntu, Debian, Red Hat Enterprise Linux, CentOS), use check_os_packages with the release and the package list. Distributions copy fixes into old versions without changing the upstream version number, so an operating system package must never be checked with check_component: curl 7.81.0 on Ubuntu 22.04 is fixed for flaws that upstream fixed only in 8.x. check_component is right for software installed from a vendor, such as GitLab or Vault.
+
 All tools are read-only. ` + untrustedNotice
 
 // Deps are what the tools need.
@@ -112,6 +114,9 @@ func New(deps Deps) *mcp.Server {
 	add(server, t, "check_sbom", "Check the packages in an SBOM",
 		fmt.Sprintf("Checks the packages listed in a software bill of materials or scanner report (CycloneDX, SPDX, Syft, Trivy) against known advisories, by exact version. Give the document, or just its package URLs. Checks packages from language registries; operating system packages are counted and reported as not checked. Up to %d packages a call. Use it for what is inside an image, which the other tools do not cover.", maxPackages),
 		t.checkSBOM)
+	add(server, t, "check_os_packages", "Check a server's installed packages",
+		fmt.Sprintf("Checks the packages installed on an Ubuntu, Debian, Red Hat Enterprise Linux or CentOS server against the distribution's own security advisories, by exact installed version, up to %d packages a call. Says which have a fix the distribution has released, which have none yet, whether the release itself still gets updates, and which packages did not come from the distribution and need check_component instead. Use it with a server's package list from Defender, Tenable, dpkg-query or rpm -qa.", maxPackages),
+		t.checkOSPackages)
 	add(server, t, "suggest_version", "Suggest an upgrade",
 		"Given a component and the version running, works out the smallest upgrade that includes a fix for every advisory affecting it, then checks that version and the latest release against all sources instead of assuming they are clean.",
 		t.suggestVersion)

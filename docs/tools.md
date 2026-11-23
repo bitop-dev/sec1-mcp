@@ -372,6 +372,59 @@ others. Packages are ordered by exploited, then urgent, then high. `unranked`
 counts advisories whose details could not be fetched; they are counted as
 normal and may be worse.
 
+## check_os_packages
+
+Checks the packages installed on a server against its distribution's own
+security advisories, by exact installed version. Supported: Ubuntu 18.04 and
+later, Debian 10 and later, Red Hat Enterprise Linux 7 and later, and
+CentOS 7 and 8.
+
+Use this, never `check_component`, for operating system packages.
+Distributions copy fixes into the version they shipped instead of moving to
+a newer one, so the upstream version number says nothing about what is
+fixed: BIND `9.18.39-0ubuntu0.22.04.8` on Ubuntu 22.04 contains fixes that
+upstream released only in 9.18.47.
+
+| Field | Meaning |
+| --- | --- |
+| `distro` | The release, written any common way: `ubuntu 22.04`, `jammy`, `Ubuntu 24.4` (as Defender writes it), `debian 12`, `rhel 9.4`, `RedHatEnterpriseLinux 9.9`, `el9`, `centos 7`. For RHEL 10 and later, give the minor release. |
+| `packages` | The installed packages, each a `name` and its full `version` with the epoch when it has one: `1:9.18.39-0ubuntu0.22.04.8`, `32:9.18.33-15.el10_2.14`. Up to 3,000. |
+| `limit` | The most affected packages to return. Default 25, at most 100. |
+
+```json
+{"distro": "ubuntu 22.04", "packages": [
+  {"name": "libcurl4", "version": "7.81.0-1ubuntu1.10"},
+  {"name": "libc6", "version": "2.35-0ubuntu3.18"},
+  {"name": "azure-cli", "version": "2.70.0-1~jammy"}
+]}
+```
+
+| Answer field | Meaning |
+| --- | --- |
+| `status` | `affected`, `no_known_advisories` or `unknown`. A release past end of life is never `no_known_advisories`. |
+| `support` | Whether the release still gets security updates, from endoflife.date. |
+| `checked`, `affected` | Packages looked up, and entries with at least one advisory. |
+| `fixAvailable`, `updatable` | Advisories that installing the distribution's updates fixes, and the entries they are on. Lead with these. |
+| `noFixYet` | Advisories the distribution has not fixed. Updating does not help with them yet. |
+| `notFromDistribution` | Debian and Ubuntu: packages the distribution never published, such as `docker-ce` or `azure-cli`. They were not checked here; check them by product with `check_component`. |
+| `fromOtherRelease` | Debian and Ubuntu: packages built for another release, usually left over from an upgrade, such as `libssl1.1` from Ubuntu 20.04 on a 22.04 server. This release's updates never replace them, so they get no security fixes; remove them if nothing needs them. |
+| `unresolved`, `noVersion` | Packages that could not be checked. |
+| `packages` | Affected entries, most urgent first. For Debian and Ubuntu each entry is a source package (`glibc`), with the installed packages built from it (`libc6`) in `packages`. Each carries its three most urgent advisories, with the fixed version for this release. |
+
+Things to know:
+
+- **Ubuntu and Debian list flaws they have not fixed**, often many low-rated
+  ones. `noFixYet` separates them from what an update fixes.
+- **Red Hat's data lists only released fixes**, as Red Hat Security
+  Advisories (RHSA). A flaw Red Hat has not fixed yet does not appear.
+- **CentOS is checked with Red Hat's advisories** for the same major
+  release, since it was rebuilt from Red Hat's sources. CentOS 7 and 8 get
+  no updates, so the answer says that updating fixes nothing.
+- **Pass only the distribution's packages.** On Red Hat, a vendor's package
+  from its own repository (Docker, HashiCorp) cannot be told apart from the
+  distribution's and would come back clean. On Debian and Ubuntu the archive
+  says which packages it published.
+
 ## suggest_version
 
 Works out the smallest upgrade that includes a fix for every advisory

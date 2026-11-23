@@ -30,6 +30,10 @@ type Endpoints struct {
 	// Lifecycle is endoflife.date's product API. Nuclei and Metasploit are
 	// the published indexes of scanner templates and exploit modules.
 	Lifecycle, Nuclei, Metasploit string
+	// UbuntuArchive and DebianArchive serve the package indexes that say
+	// which source package each binary package was built from; Launchpad
+	// and DebianSnapshot answer for builds the indexes no longer list.
+	UbuntuArchive, DebianArchive, Launchpad, DebianSnapshot string
 }
 
 // DefaultEndpoints returns the real services.
@@ -47,6 +51,11 @@ func DefaultEndpoints() Endpoints {
 		Lifecycle:   "https://endoflife.date/api/v1/products",
 		Nuclei:      "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/main/cves.json",
 		Metasploit:  "https://raw.githubusercontent.com/rapid7/metasploit-framework/master/db/modules_metadata_base.json",
+
+		UbuntuArchive:  "https://archive.ubuntu.com/ubuntu",
+		DebianArchive:  "https://deb.debian.org/debian",
+		Launchpad:      "https://api.launchpad.net/devel",
+		DebianSnapshot: "https://snapshot.debian.org",
 	}
 }
 
@@ -95,6 +104,9 @@ type Client struct {
 	exploitAt     time.Time
 	exploitIndex  *exploitIndex
 	exploitFailed []string
+
+	debMu      sync.Mutex
+	debIndexes map[string]*debIndexSlot
 }
 
 // NewClient returns a client for the real services. Credentials are read

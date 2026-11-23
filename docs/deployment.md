@@ -204,7 +204,9 @@ Things to decide for your cluster:
   `api.github.com`, `raw.githubusercontent.com`, `services.nvd.nist.gov`,
   `www.cisa.gov`, `api.first.org`, `endoflife.date`, `pypi.org`,
   `registry.npmjs.org`, `gitlab.com` and `about.gitlab.com`, plus the host
-  of any feed in your own catalog file. If you restrict egress, allow
+  of any feed in your own catalog file. `check_os_packages` also needs
+  `archive.ubuntu.com`, `api.launchpad.net`, `deb.debian.org` and
+  `snapshot.debian.org`. If you restrict egress, allow
   those. A host that is blocked shows up as a failed source in `coverage`.
 - **Who can reach it.** Keep the Service cluster-internal, and use a
   NetworkPolicy to limit which pods may call it. Expose it outside the

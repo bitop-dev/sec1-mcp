@@ -6,6 +6,25 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `check_os_packages` checks the packages installed on an Ubuntu, Debian,
+  Red Hat Enterprise Linux or CentOS server against the distribution's own
+  security advisories, by exact installed version. Distributions copy fixes
+  into old versions, so the upstream project's advisories give false alarms
+  for these packages; the distribution's data does not. The answer
+  separates advisories an update fixes from those with no fix yet, says
+  whether the release still gets updates, and lists the packages that did
+  not come from the distribution.
+- Debian and Ubuntu packages are matched to the source package they were
+  built from, using the archive's package index, with Launchpad and
+  snapshot.debian.org for builds the index no longer lists.
+- Packages built for another release, such as `libssl1.1` left on an Ubuntu
+  22.04 server after an upgrade from 20.04, are reported as getting no
+  updates instead of being compared with the release's own fixes.
+- Severity for records that carry only a CVSS 3 vector, such as Red Hat's,
+  is computed from the vector.
+
 ## [0.3.1] - 2026-11-22
 
 ### Added

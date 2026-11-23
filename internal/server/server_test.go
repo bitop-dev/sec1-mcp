@@ -43,6 +43,7 @@ func offline() *intel.Client {
 		OSV: "http://127.0.0.1:1", GitHub: "http://127.0.0.1:1", NVD: "http://127.0.0.1:1", NVDProducts: "http://127.0.0.1:1", KEV: "http://127.0.0.1:1",
 		EPSS: "http://127.0.0.1:1", PyPI: "http://127.0.0.1:1", NPM: "http://127.0.0.1:1", GitLab: "http://127.0.0.1:1",
 		Lifecycle: "http://127.0.0.1:1", Nuclei: "http://127.0.0.1:1", Metasploit: "http://127.0.0.1:1",
+		UbuntuArchive: "http://127.0.0.1:1", DebianArchive: "http://127.0.0.1:1", Launchpad: "http://127.0.0.1:1", DebianSnapshot: "http://127.0.0.1:1",
 	}
 	client.RetryDelays = nil
 	client.NVDPause = 0
@@ -69,7 +70,7 @@ func TestToolsAreListedReadOnlyWithSchemas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"check_component", "check_components", "check_images", "check_sbom", "find_identifiers", "get_advisory", "resolve_component", "suggest_version"}
+	want := []string{"check_component", "check_components", "check_images", "check_os_packages", "check_sbom", "find_identifiers", "get_advisory", "resolve_component", "suggest_version"}
 	var names []string
 	for _, tool := range list.Tools {
 		names = append(names, tool.Name)
@@ -392,4 +393,22 @@ func TestLive(t *testing.T) {
 	}
 	show("check_images", map[string]any{"text": "image: gitlab/gitlab-ee:19.5.0-ee.0\nimage: registry.k8s.io/ingress-nginx/controller:v1.11.3\nimage: postgres:16.4\nimage: example.edu/team/mystery:1.0\n"})
 	show("get_advisory", map[string]any{"id": "CVE-2026-42208"})
+}
+
+func TestCheckOSPackagesInput(t *testing.T) {
+	session := connect(t, offline())
+	for _, arguments := range []map[string]any{
+		{"distro": "windows 11", "packages": []map[string]string{{"name": "curl", "version": "1"}}},
+		{"distro": "ubuntu 22.04"},
+		{"distro": "ubuntu 22.04", "packages": []map[string]string{{"name": "curl", "version": "1"}}, "limit": -1},
+	} {
+		if result, _ := call(t, session, "check_os_packages", arguments); !result.IsError {
+			t.Errorf("%v should be refused", arguments)
+		}
+	}
+	// With nothing reachable the answer is unknown, never clean.
+	result, output := call(t, session, "check_os_packages", map[string]any{"distro": "Ubuntu 24.4", "packages": []map[string]string{{"name": "curl", "version": "8.5.0-2ubuntu10.6"}}})
+	if result.IsError || output["status"] != "unknown" || output["distro"] != "Ubuntu 24.04" {
+		t.Errorf("offline check = %v", output)
+	}
 }

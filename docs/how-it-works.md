@@ -133,6 +133,48 @@ materials can list thousands of packages:
 Only OSV is used here. The other sources work from product names, and a
 package URL already names its registry and version exactly.
 
+## Installed operating system packages
+
+`check_os_packages` uses each distribution's own security data, because an
+operating system package's version cannot be compared with the upstream
+project's advisories. Distributions copy fixes into the version they shipped
+and add a build suffix: `7.81.0-1ubuntu1.30` is curl 7.81.0 with every fix
+Ubuntu has applied since. Only Ubuntu's data says which flaws that build
+still has.
+
+1. **The release.** It is read from whatever form it was given, and its
+   support status looked up on endoflife.date.
+2. **Debian and Ubuntu: the source package.** These distributions file
+   advisories under the source package (`glibc`), while a server lists the
+   binary packages built from it (`libc6`). The archive's package index for
+   the release says which is which. It is downloaded once a day per release,
+   about 30 MB for Ubuntu, and kept in memory. A build the index no longer
+   lists, such as an old kernel, is looked up on Launchpad (Ubuntu) or
+   snapshot.debian.org (Debian), up to 60 per call. On Launchpad the build
+   is looked for in the server's own release first: one built only for
+   another release, such as `libssl1.1` from 20.04 left on a 22.04 server
+   after an upgrade, is reported as such and not compared with this
+   release's fixes, which never replace it. A package neither knows is
+   reported as not from the distribution. Red Hat files advisories under
+   the binary package names, so this step is skipped.
+3. **OSV, by release.** Each package is looked up by name and exact version
+   in the release's OSV ecosystems: `Ubuntu:22.04:LTS`; `Debian:12`; for
+   RHEL 8 and 9 the `baseos`, `appstream` and `crb` repositories; for RHEL 10
+   every minor release up to the server's own, since a 10.3 server may still
+   run packages from 10.1.
+4. **The epoch.** A version given without its epoch compares as epoch 0 and
+   would match fixes released long ago. When the records name a package's
+   epoch, the package is looked up again with it.
+5. **Module streams.** Red Hat ships some software both as the release's
+   default build and as module streams (`nginx:1.22`). An advisory applies
+   only when its fixed build is the same kind as the installed one, and for
+   a stream, the same stream.
+6. **Ranking.** Ubuntu's and Debian's per-CVE records are kept and their
+   per-notice records dropped, so each flaw counts once. Severity is the
+   distribution's own rating, or for Red Hat, computed from the CVSS 3
+   vector. Advisories are then marked exploited, scored and ranked as in a
+   product lookup.
+
 ## Status
 
 | Status | Given when |

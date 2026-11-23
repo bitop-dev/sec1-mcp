@@ -83,6 +83,12 @@ what is vulnerable on a system.
   check_sbom. It checks language packages only: report the operating system
   packages it lists under notChecked as unchecked, and say an image scanner
   is still needed for them.
+- For the packages installed on a server, use check_os_packages with the
+  release and the package list. Never check an operating system package
+  with check_component: the distribution copies fixes into old versions, so
+  the upstream version number is misleading. Lead with fixAvailable (what
+  updating fixes); report noFixYet separately; check notFromDistribution by
+  product with check_component.
 ```
 
 ## Workflows
@@ -208,6 +214,29 @@ the product, report it as unidentified.
 
 A team can also add its own products to the catalog, so that names and
 images resolve without identifiers; see [catalog.md](catalog.md).
+
+### Check a server's installed packages
+
+Get the server's release and package list from wherever you have it: an
+inventory such as Defender or Tenable, or the server itself:
+
+```sh
+# Debian and Ubuntu
+dpkg-query -W -f '${Package}\t${Version}\n'
+# Red Hat and CentOS
+rpm -qa --qf '%{NAME}\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\n'
+```
+
+Pass both to `check_os_packages`. Then report:
+
+1. Whether the release still gets security updates (`support`). If it does
+   not, say so first: nothing else matters as much.
+2. What installing the distribution's updates would fix (`fixAvailable`),
+   most urgent first. The fix is normally the package manager's ordinary
+   update; name the fixed version if asked.
+3. What has no fix yet (`noFixYet`), as a count and the worst few.
+4. The packages that were not checked: `notFromDistribution`, which you can
+   check by product with `check_component`, and any `unresolved`.
 
 ## Reading an answer
 
