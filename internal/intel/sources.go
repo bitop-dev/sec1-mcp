@@ -22,12 +22,19 @@ const (
 // ---- OSV: registry packages, matched by exact version.
 
 type osvVuln struct {
-	ID               string   `json:"id"`
-	Summary          string   `json:"summary"`
-	Details          string   `json:"details"`
-	Aliases          []string `json:"aliases"`
-	Published        string   `json:"published"`
-	Modified         string   `json:"modified"`
+	ID      string   `json:"id"`
+	Summary string   `json:"summary"`
+	Details string   `json:"details"`
+	Aliases []string `json:"aliases"`
+	// Upstream names the CVEs a distribution's record is about; such
+	// records carry no aliases.
+	Upstream []string `json:"upstream"`
+	Severity []struct {
+		Type  string `json:"type"`
+		Score string `json:"score"`
+	} `json:"severity"`
+	Published        string `json:"published"`
+	Modified         string `json:"modified"`
 	DatabaseSpecific struct {
 		Severity string `json:"severity"`
 	} `json:"database_specific"`
@@ -36,6 +43,9 @@ type osvVuln struct {
 			Name      string `json:"name"`
 			Ecosystem string `json:"ecosystem"`
 		} `json:"package"`
+		EcosystemSpecific struct {
+			Urgency string `json:"urgency"`
+		} `json:"ecosystem_specific"`
 		Ranges []struct {
 			Events []struct {
 				Introduced string `json:"introduced"`

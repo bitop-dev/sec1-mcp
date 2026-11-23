@@ -53,8 +53,13 @@ Follow-ups, also done:
 - [x] Accept an SBOM or image-scanner output, which covers what is inside an
   image without this project becoming a scanner (`check_sbom`). Language
   packages are checked.
-- **Operating system packages from an SBOM.** They are reported as not
-  checked today, because lookups for them were not reliable.
+- [x] Operating system packages installed on a server, checked against the
+  distribution's own advisories (`check_os_packages`): Ubuntu, Debian, RHEL
+  and CentOS.
+- **Operating system packages from an SBOM.** `check_sbom` still reports
+  them as not checked. The engine behind `check_os_packages` can now check
+  them; what remains is reading the release from each package URL's
+  `distro` qualifier.
 - [x] Accept raw workload listings, such as `kubectl` output, so the agent
   does not have to pull image references out itself (`check_images`).
 - [x] Larger batches: 500 images a call, grouped by product and version.

@@ -80,7 +80,7 @@ answer's `coverage` says it was skipped.
 
 ## Tools
 
-All eight are read-only.
+All nine are read-only.
 
 | Tool | Use it to |
 | --- | --- |
@@ -88,6 +88,7 @@ All eight are read-only.
 | `check_components` | Check up to 25 components at once and get a summary of each. |
 | `check_images` | Check up to 500 container images, given as a list or as raw `kubectl` output. |
 | `check_sbom` | Check the packages inside an image, from an SBOM or scanner report. |
+| `check_os_packages` | Check the packages installed on an Ubuntu, Debian, RHEL or CentOS server against the distribution's own advisories. |
 | `suggest_version` | Find the smallest upgrade that fixes what affects the running version. |
 | `get_advisory` | Get the full record for one CVE, GHSA or other advisory id. |
 | `resolve_component` | See how a name or image is identified, without any lookups. |
@@ -129,12 +130,16 @@ Every answer has a `status`:
 Sources: OSV, the upstream GitHub repository's security advisories, NVD,
 CISA's Known Exploited Vulnerabilities catalog, EPSS, the nuclei-templates
 and Metasploit indexes for public exploit tools, and endoflife.date for
-release lifecycles.
+release lifecycles. For installed operating system packages: Ubuntu's,
+Debian's and Red Hat's own advisories through OSV, with Ubuntu's and
+Debian's archives to match each package to the source package it was built
+from.
 
 - **It is not an image scanner.** The product tools report a product's own
   advisories. `check_sbom` checks the language packages inside an image from
   an SBOM you supply, and reports operating system packages as not checked.
-  Use an image scanner for those.
+  Use an image scanner for those. For a server, give its installed package
+  list to `check_os_packages`.
 - **It does not guess.** A product outside the catalog is unrecognised until
   you give identifiers for it. `find_identifiers` suggests candidates, which
   someone must confirm.
