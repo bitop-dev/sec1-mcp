@@ -19,6 +19,9 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Debian and Ubuntu packages are matched to the source package they were
   built from, using the archive's package index, with Launchpad and
   snapshot.debian.org for builds the index no longer lists.
+- Packages built for another release, such as `libssl1.1` left on an Ubuntu
+  22.04 server after an upgrade from 20.04, are reported as getting no
+  updates instead of being compared with the release's own fixes.
 - Severity for records that carry only a CVSS 3 vector, such as Red Hat's,
   is computed from the vector.
 

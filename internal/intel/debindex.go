@@ -222,27 +222,59 @@ func (ix *debIndex) add(name, version, sourceField string) {
 // lookupSource asks the distribution's archive service which source package
 // built one binary build, for the builds the index could not settle: older
 // builds since replaced, and builds for other architectures. found is false
-// when the archive has never published that build.
-func (c *Client) lookupSource(ctx context.Context, d Distro, name, version string) (source, sourceVersion string, found bool, err error) {
+// when the archive has never published that build. release names the
+// release it was published for, when that is known and is not d's own: a
+// package left over from an older release, which gets no updates on this one.
+func (c *Client) lookupSource(ctx context.Context, d Distro, name, version string) (source, sourceVersion, release string, found bool, err error) {
 	switch d.Family {
 	case FamilyUbuntu:
-		query := url.Values{
-			"ws.op": {"getPublishedBinaries"}, "binary_name": {name}, "version": {version},
-			"exact_match": {"true"}, "ws.size": {"1"},
-		}
-		var answer struct {
+		type entries struct {
 			Entries []struct {
 				Source  string `json:"source_package_name"`
 				Version string `json:"source_package_version"`
+				Series  string `json:"distro_arch_series_link"`
 			} `json:"entries"`
 		}
-		if _, err := c.fetch(ctx, request{url: c.Endpoints.Launchpad + "/ubuntu/+archive/primary?" + query.Encode(), ttl: ttlSourceOf}, &answer); err != nil {
-			return "", "", false, err
+		ask := func(series string) (entries, error) {
+			query := url.Values{
+				"ws.op": {"getPublishedBinaries"}, "binary_name": {name}, "version": {version},
+				"exact_match": {"true"}, "ws.size": {"1"},
+			}
+			if series != "" {
+				query.Set("distro_arch_series", c.Endpoints.Launchpad+"/ubuntu/"+series+"/amd64")
+			}
+			var answer entries
+			_, err := c.fetch(ctx, request{url: c.Endpoints.Launchpad + "/ubuntu/+archive/primary?" + query.Encode(), ttl: ttlSourceOf}, &answer)
+			return answer, err
 		}
-		if len(answer.Entries) == 0 {
-			return "", "", false, nil
+		// First in the server's own release. A build published only for
+		// another release must not be compared with this release's fixes.
+		own, err := ask(d.Codename)
+		if err != nil {
+			return "", "", "", false, err
 		}
-		return answer.Entries[0].Source, answer.Entries[0].Version, true, nil
+		if len(own.Entries) > 0 {
+			return own.Entries[0].Source, own.Entries[0].Version, "", true, nil
+		}
+		any, err := ask("")
+		if err != nil {
+			return "", "", "", false, err
+		}
+		if len(any.Entries) == 0 {
+			return "", "", "", false, nil
+		}
+		// ".../ubuntu/focal/amd64"
+		parts := strings.Split(strings.TrimRight(any.Entries[0].Series, "/"), "/")
+		release = "another release"
+		if len(parts) >= 2 {
+			release = parts[len(parts)-2]
+			for number, codename := range ubuntuCodenames {
+				if codename == release {
+					release = "Ubuntu " + number
+				}
+			}
+		}
+		return any.Entries[0].Source, any.Entries[0].Version, release, true, nil
 	case FamilyDebian:
 		var answer struct {
 			Result []struct {
@@ -254,16 +286,16 @@ func (c *Client) lookupSource(ctx context.Context, d Distro, name, version strin
 		var status *statusError
 		if _, err := c.fetch(ctx, request{url: c.Endpoints.DebianSnapshot + "/mr/binary/" + url.PathEscape(name) + "/", ttl: ttlSourceOf}, &answer); err != nil {
 			if errors.As(err, &status) && status.Code == 404 {
-				return "", "", false, nil
+				return "", "", "", false, nil
 			}
-			return "", "", false, err
+			return "", "", "", false, err
 		}
 		for _, build := range answer.Result {
 			if build.BinaryVersion == version {
-				return build.Source, build.Version, true, nil
+				return build.Source, build.Version, "", true, nil
 			}
 		}
-		return "", "", false, nil
+		return "", "", "", false, nil
 	}
-	return "", "", false, nil
+	return "", "", "", false, nil
 }

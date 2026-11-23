@@ -407,6 +407,7 @@ upstream released only in 9.18.47.
 | `fixAvailable`, `updatable` | Advisories that installing the distribution's updates fixes, and the entries they are on. Lead with these. |
 | `noFixYet` | Advisories the distribution has not fixed. Updating does not help with them yet. |
 | `notFromDistribution` | Debian and Ubuntu: packages the distribution never published, such as `docker-ce` or `azure-cli`. They were not checked here; check them by product with `check_component`. |
+| `fromOtherRelease` | Debian and Ubuntu: packages built for another release, usually left over from an upgrade, such as `libssl1.1` from Ubuntu 20.04 on a 22.04 server. This release's updates never replace them, so they get no security fixes; remove them if nothing needs them. |
 | `unresolved`, `noVersion` | Packages that could not be checked. |
 | `packages` | Affected entries, most urgent first. For Debian and Ubuntu each entry is a source package (`glibc`), with the installed packages built from it (`libc6`) in `packages`. Each carries its three most urgent advisories, with the fixed version for this release. |
 

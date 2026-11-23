@@ -48,20 +48,29 @@ type OSPackagesResult struct {
 	// published: software from a vendor's own repository, such as Docker or
 	// Microsoft's packages. Their versions are the vendor's, so
 	// check_component checks them.
-	NotFromDistribution      []string          `json:"notFromDistribution" jsonschema:"Debian and Ubuntu: installed packages the distribution never published, at most 50: vendor software such as docker-ce or azure-cli. They were NOT checked here; check them by product with check_component."`
-	NotFromDistributionCount int               `json:"notFromDistributionCount"`
-	Unresolved               int               `json:"unresolved" jsonschema:"packages that could not be matched to their source package in time, and were not checked"`
-	NoVersion                int               `json:"noVersion" jsonschema:"packages given without a version, which cannot be checked"`
-	Counts                   Counts            `json:"counts" jsonschema:"advisories across all affected packages"`
-	Unranked                 int               `json:"unranked" jsonschema:"advisories whose details were not fetched; counted as normal priority but may be worse"`
-	Packages                 []OSPackageResult `json:"packages" jsonschema:"affected packages, most urgent first"`
-	Coverage                 []Coverage        `json:"coverage"`
+	NotFromDistribution      []string              `json:"notFromDistribution" jsonschema:"Debian and Ubuntu: installed packages the distribution never published, at most 50: vendor software such as docker-ce or azure-cli. They were NOT checked here; check them by product with check_component."`
+	NotFromDistributionCount int                   `json:"notFromDistributionCount"`
+	FromOtherRelease         []OtherReleasePackage `json:"fromOtherRelease" jsonschema:"Debian and Ubuntu: packages built for another release of the distribution, usually left over from an upgrade, at most 50. This release's updates never replace them, so they get no security fixes: remove them if nothing needs them. They were not checked against this release's advisories."`
+	FromOtherReleaseCount    int                   `json:"fromOtherReleaseCount"`
+	Unresolved               int                   `json:"unresolved" jsonschema:"packages that could not be matched to their source package in time, and were not checked"`
+	NoVersion                int                   `json:"noVersion" jsonschema:"packages given without a version, which cannot be checked"`
+	Counts                   Counts                `json:"counts" jsonschema:"advisories across all affected packages"`
+	Unranked                 int                   `json:"unranked" jsonschema:"advisories whose details were not fetched; counted as normal priority but may be worse"`
+	Packages                 []OSPackageResult     `json:"packages" jsonschema:"affected packages, most urgent first"`
+	Coverage                 []Coverage            `json:"coverage"`
 }
 
 const (
 	maxNotFromDistribution  = 50
 	sourceLookupConcurrency = 6
 )
+
+// OtherReleasePackage is an installed package built for another release.
+type OtherReleasePackage struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Release string `json:"release" jsonschema:"the release it was built for, such as Ubuntu 20.04"`
+}
 
 // unit is one thing asked of OSV: a package, or a source package, at one
 // version.
@@ -78,7 +87,7 @@ var epochPrefix = regexp.MustCompile(`^(\d+):`)
 // CheckOSPackages checks installed packages against the distribution's own
 // advisories, which know about the fixes it copies into old versions.
 func (c *Client) CheckOSPackages(ctx context.Context, d Distro, packages []OSPackage) OSPackagesResult {
-	result := OSPackagesResult{Distro: d.Name(), NotFromDistribution: []string{}, Packages: []OSPackageResult{}, Coverage: []Coverage{}}
+	result := OSPackagesResult{Distro: d.Name(), NotFromDistribution: []string{}, FromOtherRelease: []OtherReleasePackage{}, Packages: []OSPackageResult{}, Coverage: []Coverage{}}
 
 	// The release's own support status comes first: a release out of
 	// support has no advisory saying so.
@@ -287,9 +296,9 @@ func (c *Client) units(ctx context.Context, d Distro, given []OSPackage, result 
 	// The builds the index does not hold: older builds since replaced, and
 	// packages the distribution never published.
 	type answer struct {
-		source, version string
-		found           bool
-		err             error
+		source, version, release string
+		found                    bool
+		err                      error
 	}
 	answers := make([]answer, len(unsettled))
 	var wait sync.WaitGroup
@@ -305,7 +314,7 @@ func (c *Client) units(ctx context.Context, d Distro, given []OSPackage, result 
 			slots <- struct{}{}
 			defer func() { <-slots }()
 			a := &answers[i]
-			a.source, a.version, a.found, a.err = c.lookupSource(ctx, d, p.pkg.Name, p.pkg.Version)
+			a.source, a.version, a.release, a.found, a.err = c.lookupSource(ctx, d, p.pkg.Name, p.pkg.Version)
 		}()
 	}
 	wait.Wait()
@@ -316,6 +325,12 @@ func (c *Client) units(ctx context.Context, d Distro, given []OSPackage, result 
 		case a.err != nil:
 			result.Unresolved++
 			lookupFailures++
+		case a.found && a.release != "":
+			lookups++
+			result.FromOtherReleaseCount++
+			if len(result.FromOtherRelease) < maxNotFromDistribution {
+				result.FromOtherRelease = append(result.FromOtherRelease, OtherReleasePackage{Name: p.pkg.Name, Version: p.pkg.Version, Release: a.release})
+			}
 		case a.found:
 			lookups++
 			addUnit(a.source, a.version, p.pkg.Name)
@@ -537,12 +552,18 @@ func osStatus(d Distro, result *OSPackagesResult) (string, string) {
 	case result.Support.Status == SupportEnded:
 		notes = append(notes, fmt.Sprintf("%s is end of life since %s: flaws found since then are not fixed, and may not be listed here.", d.Name(), result.Support.EndOfLife))
 	}
+	if result.FromOtherReleaseCount > 0 {
+		example := result.FromOtherRelease[0]
+		notes = append(notes, fmt.Sprintf("%d packages were built for another release (such as %s, from %s) and get no updates on %s: remove them if nothing needs them.", result.FromOtherReleaseCount, example.Name, example.Release, d.Name()))
+	}
 	if result.NotFromDistributionCount > 0 {
 		notes = append(notes, fmt.Sprintf("%d packages are not from %s's archive and were not checked here; check them by product with check_component.", result.NotFromDistributionCount, d.Name()))
 	}
-	unchecked := result.Unresolved + result.NoVersion
+	unchecked := result.Unresolved + result.NoVersion + result.FromOtherReleaseCount
 	if unchecked > 0 {
-		notes = append(notes, fmt.Sprintf("%d packages could not be checked (%d without a version, %d not matched to a source package).", unchecked, result.NoVersion, result.Unresolved))
+		if result.NoVersion+result.Unresolved > 0 {
+			notes = append(notes, fmt.Sprintf("%d packages could not be checked (%d without a version, %d not matched to a source package).", result.NoVersion+result.Unresolved, result.NoVersion, result.Unresolved))
+		}
 	}
 	tail := ""
 	if len(notes) > 0 {

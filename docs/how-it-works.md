@@ -150,8 +150,12 @@ still has.
    the release says which is which. It is downloaded once a day per release,
    about 30 MB for Ubuntu, and kept in memory. A build the index no longer
    lists, such as an old kernel, is looked up on Launchpad (Ubuntu) or
-   snapshot.debian.org (Debian), up to 60 per call. A package neither knows
-   is reported as not from the distribution. Red Hat files advisories under
+   snapshot.debian.org (Debian), up to 60 per call. On Launchpad the build
+   is looked for in the server's own release first: one built only for
+   another release, such as `libssl1.1` from 20.04 left on a 22.04 server
+   after an upgrade, is reported as such and not compared with this
+   release's fixes, which never replace it. A package neither knows is
+   reported as not from the distribution. Red Hat files advisories under
    the binary package names, so this step is skipped.
 3. **OSV, by release.** Each package is looked up by name and exact version
    in the release's OSV ecosystems: `Ubuntu:22.04:LTS`; `Debian:12`; for

@@ -109,8 +109,17 @@ func (f *osFake) client() *Client {
 	mux.HandleFunc("/launchpad/ubuntu/+archive/primary", func(w http.ResponseWriter, r *http.Request) {
 		f.launchpad.Add(1)
 		entries := []map[string]string{}
-		if r.URL.Query().Get("binary_name") == "linux-image-5.15.0-91-generic" {
-			entries = append(entries, map[string]string{"source_package_name": "linux", "source_package_version": "5.15.0-91.101"})
+		series := r.URL.Query().Get("distro_arch_series")
+		switch r.URL.Query().Get("binary_name") {
+		case "linux-image-5.15.0-91-generic":
+			if series == "" || strings.HasSuffix(series, "/ubuntu/jammy/amd64") {
+				entries = append(entries, map[string]string{"source_package_name": "linux", "source_package_version": "5.15.0-91.101", "distro_arch_series_link": "https://lp.invalid/ubuntu/jammy/amd64"})
+			}
+		case "libssl1.1":
+			// Built for 20.04 only: left over from an upgrade.
+			if series == "" {
+				entries = append(entries, map[string]string{"source_package_name": "openssl", "source_package_version": "1.1.1f-1ubuntu2.15", "distro_arch_series_link": "https://lp.invalid/ubuntu/focal/amd64"})
+			}
 		}
 		reply(w, map[string]any{"entries": entries})
 	})
@@ -198,20 +207,31 @@ func TestUbuntuPackagesAreCheckedBySourcePackage(t *testing.T) {
 		{"grub-efi-amd64-signed", "1.187.12+2.06-2ubuntu14.8"},
 		{"linux-image-5.15.0-91-generic", "5.15.0-91.101"}, // no longer in the index
 		{"docker-ce", "5:27.0.3-1~ubuntu.22.04~jammy"},     // a vendor's package
+		{"libssl1.1", "1.1.1f-1ubuntu2.15"},                // left over from Ubuntu 20.04
 		{"tzdata", ""},
 		{"libc6", "2.35-0ubuntu3.18"}, // the same again
 	})
 	if result.Status != StatusAffected {
 		t.Fatalf("status = %q (%s)", result.Status, result.Reason)
 	}
-	if result.Given != 7 || result.NoVersion != 1 || result.Checked != 5 {
+	if result.Given != 8 || result.NoVersion != 1 || result.Checked != 5 {
 		t.Errorf("given %d, no version %d, checked %d", result.Given, result.NoVersion, result.Checked)
 	}
 	if !reflect.DeepEqual(result.NotFromDistribution, []string{"docker-ce"}) || result.NotFromDistributionCount != 1 {
 		t.Errorf("notFromDistribution = %v", result.NotFromDistribution)
 	}
-	if f.launchpad.Load() != 2 {
-		t.Errorf("Launchpad should be asked only about the two builds the index does not hold, was asked %d times", f.launchpad.Load())
+	// The three builds the index does not hold are asked about in the
+	// server's own release, and those not found there, in any release.
+	if f.launchpad.Load() != 5 {
+		t.Errorf("Launchpad was asked %d times, want 5", f.launchpad.Load())
+	}
+	if !reflect.DeepEqual(result.FromOtherRelease, []OtherReleasePackage{{"libssl1.1", "1.1.1f-1ubuntu2.15", "Ubuntu 20.04"}}) {
+		t.Errorf("a package built for another release must be named as such, not checked against this release's fixes: %+v", result.FromOtherRelease)
+	}
+	for _, entry := range result.Packages {
+		if entry.Name == "openssl" {
+			t.Errorf("libssl1.1 was checked against 22.04's openssl: %+v", entry)
+		}
 	}
 
 	curl := osEntry(t, result, "curl")
@@ -238,7 +258,7 @@ func TestUbuntuPackagesAreCheckedBySourcePackage(t *testing.T) {
 	if result.Packages[0].Name != "curl" {
 		t.Errorf("the exploited package should come first: %s", result.Packages[0].Name)
 	}
-	for _, text := range []string{"no fix released yet", "not from Ubuntu 22.04's archive", "check_component"} {
+	for _, text := range []string{"no fix released yet", "not from Ubuntu 22.04's archive", "check_component", "libssl1.1, from Ubuntu 20.04"} {
 		if !strings.Contains(result.Reason, text) {
 			t.Errorf("reason should mention %q: %s", text, result.Reason)
 		}

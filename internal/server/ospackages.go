@@ -26,7 +26,7 @@ type osPackagesOutput struct {
 	Notice    string `json:"notice"`
 }
 
-const osPackagesGuidance = "These answers come from the distribution's own security data, which knows about the fixes it copies into old versions; never compare these versions with the upstream project's advisories. fixAvailable counts advisories that installing the distribution's updates fixes; noFixYet counts those it has not fixed, which updating does not help with. Lead with the fixable ones. Packages in notFromDistribution were not checked here: check them by product with check_component. Each package lists its three most urgent advisories; call get_advisory for any other."
+const osPackagesGuidance = "These answers come from the distribution's own security data, which knows about the fixes it copies into old versions; never compare these versions with the upstream project's advisories. fixAvailable counts advisories that installing the distribution's updates fixes; noFixYet counts those it has not fixed, which updating does not help with. Lead with the fixable ones. Packages in notFromDistribution were not checked here: check them by product with check_component. Packages in fromOtherRelease were built for another release and get no updates on this one; say so, and that they should be removed if nothing needs them. Each package lists its three most urgent advisories; call get_advisory for any other."
 
 func (t *tools) checkOSPackages(ctx context.Context, input osPackagesInput) (osPackagesOutput, error) {
 	distro, err := intel.ParseDistro(input.Distro)
