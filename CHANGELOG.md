@@ -6,6 +6,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-23
+
 ### Added
 
 - `check_os_packages` checks the packages installed on an Ubuntu, Debian,
@@ -24,6 +26,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   updates instead of being compared with the release's own fixes.
 - Severity for records that carry only a CVSS 3 vector, such as Red Hat's,
   is computed from the vector.
+
+### Changed
+
+- The server keeps each Debian and Ubuntu release's package index in
+  memory once `check_os_packages` has used it: about 60 MB per release.
+  The Kubernetes manifest now requests 256 MiB, and the deployment guide's
+  example allows 512 MiB.
 
 ## [0.3.1] - 2026-11-22
 
@@ -172,7 +181,9 @@ The first release.
 - Credentials are read from the environment only and are never logged or
   cached.
 
-[Unreleased]: https://github.com/bitop-dev/sec1-mcp/compare/v0.3.0...HEAD
+[Unreleased]: https://gitlab.it.ufl.edu/ict/aipe/software/mcp/sec1-mcp/-/compare/v0.4.0...main
+[0.4.0]: https://gitlab.it.ufl.edu/ict/aipe/software/mcp/sec1-mcp/-/compare/v0.3.1...v0.4.0
+[0.3.1]: https://gitlab.it.ufl.edu/ict/aipe/software/mcp/sec1-mcp/-/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/bitop-dev/sec1-mcp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/bitop-dev/sec1-mcp/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/bitop-dev/sec1-mcp/compare/v0.1.0...v0.1.1

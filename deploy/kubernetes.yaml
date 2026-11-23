@@ -56,7 +56,9 @@ spec:
           livenessProbe:
             httpGet: {path: /healthz, port: http}
           resources:
-            requests: {cpu: 50m, memory: 128Mi}
+            # check_os_packages keeps each Debian and Ubuntu release's package
+            # index in memory: about 60 MB per release asked about.
+            requests: {cpu: 50m, memory: 256Mi}
             limits: {memory: 512Mi}
           securityContext:
             allowPrivilegeEscalation: false
