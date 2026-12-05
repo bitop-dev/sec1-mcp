@@ -3,7 +3,7 @@ module github.com/bitop-dev/sec1-mcp
 go 1.26.0
 
 require (
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
